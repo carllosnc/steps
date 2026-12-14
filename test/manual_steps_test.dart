@@ -300,4 +300,216 @@ void main() {
 
     expect(items.color, Colors.indigo);
   });
+
+  testWidgets('applies theme colors and dot sizes', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ManualSteps(
+          screens: _screens(),
+          theme: const StepsThemeData(
+            activeColor: Colors.orange,
+            inactiveColor: Colors.grey,
+            dotSize: 12,
+            activeDotSize: 18,
+            dotSpacing: 14,
+          ),
+        ),
+      ),
+    );
+
+    expect(_dotColor(tester, 0), Colors.orange);
+    expect(_dotColor(tester, 1), Colors.grey);
+
+    final activeDot = tester.widget<Container>(
+      find.byKey(const Key('manual-steps-dot-0')),
+    );
+    final inactiveDot = tester.widget<Container>(
+      find.byKey(const Key('manual-steps-dot-1')),
+    );
+
+    expect(activeDot.constraints?.maxWidth, 18);
+    expect(activeDot.constraints?.maxHeight, 18);
+    expect(inactiveDot.constraints?.maxWidth, 12);
+    expect(inactiveDot.constraints?.maxHeight, 12);
+  });
+
+  testWidgets('explicit dot sizes override the theme', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ManualSteps(
+          screens: _screens(),
+          dotSize: 16,
+          activeDotSize: 20,
+          theme: const StepsThemeData(dotSize: 4, activeDotSize: 6),
+        ),
+      ),
+    );
+
+    final activeDot = tester.widget<Container>(
+      find.byKey(const Key('manual-steps-dot-0')),
+    );
+    final inactiveDot = tester.widget<Container>(
+      find.byKey(const Key('manual-steps-dot-1')),
+    );
+
+    expect(activeDot.constraints?.maxWidth, 20);
+    expect(inactiveDot.constraints?.maxWidth, 16);
+  });
+
+  testWidgets('uses custom next and previous icons', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ManualSteps(
+          screens: _screens(),
+          nextIcon: const Icon(Icons.arrow_forward),
+          previousIcon: const Icon(Icons.arrow_back),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.arrow_forward), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(find.byIcon(Icons.chevron_left), findsNothing);
+  });
+
+  testWidgets('forwards scroll physics to the page view', (tester) async {
+    const physics = NeverScrollableScrollPhysics();
+
+    await tester.pumpWidget(
+      _app(ManualSteps(screens: _screens(), physics: physics)),
+    );
+
+    final pageView = tester.widget<PageView>(find.byType(PageView));
+
+    expect(pageView.physics, physics);
+  });
+
+  testWidgets('supports a custom dot builder', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ManualSteps(
+          screens: _screens(),
+          dotBuilder: (context, index, isActive, onTap) {
+            return GestureDetector(
+              key: Key('custom-dot-$index'),
+              onTap: onTap,
+              child: Text(isActive ? 'Active $index' : 'Inactive $index'),
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('Active 0'), findsOneWidget);
+    expect(find.text('Inactive 2'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('custom-dot-2')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active 2'), findsOneWidget);
+    expect(find.byKey(const Key('manual-steps-exit')), findsOneWidget);
+  });
+
+  testWidgets('supports a custom controls builder', (tester) async {
+    var skipped = false;
+
+    await tester.pumpWidget(
+      _app(
+        ManualSteps(
+          screens: _screens(),
+          onSkip: () => skipped = true,
+          controlsBuilder: (
+            context,
+            currentPage,
+            totalPages,
+            onPrevious,
+            onNext,
+            onSkip,
+            onExit,
+          ) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Page $currentPage of $totalPages'),
+                Row(
+                  children: [
+                    if (onPrevious != null)
+                      TextButton(
+                        key: const Key('custom-previous'),
+                        onPressed: onPrevious,
+                        child: const Text('Previous'),
+                      ),
+                    if (onNext != null)
+                      TextButton(
+                        key: const Key('custom-next'),
+                        onPressed: onNext,
+                        child: const Text('Next'),
+                      ),
+                    if (onSkip != null)
+                      TextButton(
+                        key: const Key('custom-skip'),
+                        onPressed: onSkip,
+                        child: const Text('Skip'),
+                      ),
+                    if (onExit != null)
+                      TextButton(
+                        key: const Key('custom-exit'),
+                        onPressed: onExit,
+                        child: const Text('Exit'),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('Page 0 of 3'), findsOneWidget);
+    expect(find.byKey(const Key('custom-previous')), findsNothing);
+    expect(find.byKey(const Key('custom-skip')), findsOneWidget);
+    expect(find.byKey(const Key('custom-exit')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('custom-next')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Page 1 of 3'), findsOneWidget);
+    expect(find.byKey(const Key('custom-previous')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('custom-skip')));
+    await tester.pump();
+
+    expect(skipped, isTrue);
+
+    await tester.tap(find.byKey(const Key('custom-next')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('custom-next')), findsNothing);
+    expect(find.byKey(const Key('custom-exit')), findsOneWidget);
+  });
+
+  testWidgets('supports a custom page builder', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ManualSteps(
+          screens: _screens(),
+          pageBuilder: (context, screen, index) {
+            return Center(
+              child: Text(
+                'Custom page $index',
+                key: Key('custom-page-$index'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('custom-page-0')), findsOneWidget);
+    expect(find.text('Custom page 0'), findsOneWidget);
+    expect(find.text('Screen 0'), findsNothing);
+  });
 }
