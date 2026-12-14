@@ -63,6 +63,85 @@ controller.isLastStep;    // true
 Widgets that accept a `controller` keep it in sync with their content and never
 dispose it. If you omit it, the widget creates and disposes its own controller.
 
+## Customization & Theming
+
+Every widget resolves its visual configuration from highest to lowest priority:
+
+1. Explicit widget parameters, such as `activeColor` or `nodeSize`.
+2. The widget's own `theme` parameter.
+3. The closest ancestor `StepsTheme`.
+4. Defaults from the ambient Material `ThemeData`.
+
+Use `StepsTheme` to style a whole subtree, or pass `theme` to a single widget:
+
+```dart
+StepsTheme(
+  data: const StepsThemeData(
+    activeColor: Colors.indigo,
+    completedColor: Colors.teal,
+    connectorColor: Color(0xFFCBD5E1),
+    padding: EdgeInsets.all(16),
+    nodeSize: 28,
+    lineWidth: 3,
+    borderRadius: BorderRadius.all(Radius.circular(8)),
+    titleStyle: TextStyle(fontWeight: FontWeight.w700),
+  ),
+  child: StepperSteps(steps: steps),
+)
+```
+
+`StepsThemeData` is immutable and can be combined with `copyWith` and `merge`.
+All fields are optional, and every widget accepts a `theme` parameter that
+overrides the inherited `StepsTheme`:
+
+```dart
+TimelineSteps(
+  theme: const StepsThemeData(activeColor: Colors.orange),
+  steps: steps,
+)
+```
+
+### Builders
+
+For full control, each widget exposes granular builders:
+
+| Widget | Builders |
+| --- | --- |
+| `ManualSteps` | `dotBuilder`, `controlsBuilder`, `pageBuilder` |
+| `ProgressSteps` | `headerBuilder`, `progressBuilder`, `contentBuilder`, `controlsBuilder` |
+| `StepperSteps` | `nodeBuilder`, `connectorBuilder`, `labelBuilder`, `contentBuilder`, `controlsBuilder` |
+| `TimelineSteps` | `nodeBuilder`, `connectorBuilder`, `itemBuilder`, `contentBuilder`, `timestampBuilder` |
+
+```dart
+StepperSteps(
+  steps: steps,
+  nodeBuilder: (context, step, index, status) {
+    return CircleAvatar(
+      radius: 16,
+      backgroundColor: status == StepStatus.completed
+          ? Colors.teal
+          : Colors.grey.shade300,
+      child: Text('${index + 1}'),
+    );
+  },
+  controlsBuilder: (context, controller, onContinue, onPrevious, isLast) {
+    return Row(
+      children: [
+        TextButton(onPressed: onPrevious, child: const Text('Back')),
+        const Spacer(),
+        FilledButton(
+          onPressed: onContinue,
+          child: Text(isLast ? 'Done' : 'Continue'),
+        ),
+      ],
+    );
+  },
+)
+```
+
+The `example/` app applies `StepsTheme` to its progress and timeline demos and
+shows custom button and page builders.
+
 ## ManualSteps
 
 A full screen `PageView` onboarding flow with indicator dots, previous/next
@@ -89,8 +168,11 @@ Supported options:
 
 - `screens` (at least two), `backgroundColor`, `buttonStyle`
 - `dotColor`, `selectedDotColor`, `allowDotTap`
+- `dotSize`, `activeDotSize`, `dotSpacing`, `physics`
+- `nextIcon`, `previousIcon`
 - `initialPage`, `onPageChanged`, `onSkip`, `skipText`
 - `onExit`, `exitText`
+- `theme`, `dotBuilder`, `controlsBuilder`, `pageBuilder`
 - `controller` for external navigation
 
 ## ProgressSteps
@@ -136,7 +218,11 @@ ProgressSteps(
 ```
 
 Use `headerBuilder` or `controlsBuilder` to replace the default header or the
-back/next controls with your own widgets.
+back/next controls with your own widgets. `progressBuilder` replaces only the
+progress bar, while `contentBuilder` replaces the current step's content.
+
+Additional options: `theme`, `padding`, `progressBarHeight`,
+`progressBarRadius` and `contentBuilder`.
 
 ## StepperSteps
 
@@ -178,6 +264,10 @@ In `Axis.horizontal` the step header sits at the top and the active step's
 content is rendered below it. In `Axis.vertical` every step header is listed and
 the active step's content and controls are expanded inline.
 
+Additional options: `theme`, `padding`, `nodeSize`, `lineWidth`,
+`pendingColor`, `nodeBuilder`, `connectorBuilder`, `labelBuilder`,
+`contentBuilder` and `controlsBuilder`.
+
 ## TimelineSteps
 
 A vertical status timeline with connector lines, timestamps and optional
@@ -209,7 +299,9 @@ TimelineSteps(
 ```
 
 Set `shrinkWrap` and `physics` when the timeline is placed inside another
-scroll view.
+scroll view. Use `theme`, `padding`, `connectorColor`, `nodeBuilder`,
+`connectorBuilder`, `itemBuilder`, `contentBuilder` and `timestampBuilder` for
+further customization.
 
 ## Example
 
