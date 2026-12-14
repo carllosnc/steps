@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/step_item.dart';
 import '../core/steps_controller.dart';
+import '../core/steps_theme.dart';
 
 /// A classic multi-step flow with numbered nodes connected by lines.
 ///
@@ -41,6 +42,16 @@ class StepperSteps extends StatefulWidget {
     this.nextLabel = 'Continue',
     this.previousLabel = 'Back',
     this.finishLabel = 'Done',
+    this.theme,
+    this.padding,
+    this.nodeSize,
+    this.lineWidth,
+    this.pendingColor,
+    this.nodeBuilder,
+    this.connectorBuilder,
+    this.labelBuilder,
+    this.contentBuilder,
+    this.controlsBuilder,
   }) : assert(initialStep >= 0, 'initialStep must not be negative.');
 
   /// The steps displayed by the widget.
@@ -99,13 +110,91 @@ class StepperSteps extends StatefulWidget {
   /// Label of the button shown on the last step.
   final String finishLabel;
 
+  /// Theme applied to this widget.
+  ///
+  /// Overrides a [StepsTheme] ancestor but is overridden by explicit widget
+  /// parameters such as [activeColor] and [nodeSize].
+  final StepsThemeData? theme;
+
+  /// Padding applied around the whole step flow.
+  ///
+  /// Overrides [StepsThemeData.padding].
+  final EdgeInsetsGeometry? padding;
+
+  /// Diameter of the step nodes.
+  ///
+  /// Overrides [StepsThemeData.nodeSize]. Defaults to `32`.
+  final double? nodeSize;
+
+  /// Thickness of the connector lines.
+  ///
+  /// Overrides [StepsThemeData.lineWidth]. Defaults to `2`.
+  final double? lineWidth;
+
+  /// Color of pending nodes and connectors.
+  ///
+  /// Overrides [StepsThemeData.pendingColor]. When no [connectorColor] is set
+  /// in the theme this color is also used for pending connectors.
+  final Color? pendingColor;
+
+  /// Builds a custom node for a step.
+  ///
+  /// Receives the [StepItem], its [index] and the effective [StepStatus].
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+    StepStatus effectiveStatus,
+  )? nodeBuilder;
+
+  /// Builds a custom connector between two steps.
+  ///
+  /// [index] identifies the step before the connector, [isCompleted] reports
+  /// whether that step is completed and [direction] is the layout direction.
+  final Widget Function(
+    BuildContext context,
+    int index,
+    bool isCompleted,
+    Axis direction,
+  )? connectorBuilder;
+
+  /// Builds a custom title and subtitle for a step.
+  ///
+  /// Receives the [StepItem], its [index] and the effective [StepStatus].
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+    StepStatus effectiveStatus,
+  )? labelBuilder;
+
+  /// Builds the content of a step.
+  ///
+  /// Replaces the default [StepItem.content].
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+  )? contentBuilder;
+
+  /// Replaces the default back and continue controls.
+  ///
+  /// [onContinue] performs validation and advances the flow. [onPrevious]
+  /// never navigates before the first step. [isLastStep] reports whether the
+  /// current step is the last one.
+  final Widget Function(
+    BuildContext context,
+    StepsController controller,
+    VoidCallback onContinue,
+    VoidCallback onPrevious,
+    bool isLastStep,
+  )? controlsBuilder;
+
   @override
   State<StepperSteps> createState() => _StepperStepsState();
 }
 
 class _StepperStepsState extends State<StepperSteps> {
-  static const double _nodeSize = 32;
-
   StepsController? _internalController;
   StepsController? _boundController;
 
@@ -247,32 +336,69 @@ class _StepperStepsState extends State<StepperSteps> {
     return step;
   }
 
-  Color _activeColor(BuildContext context) =>
-      widget.activeColor ?? Theme.of(context).colorScheme.primary;
+  /// Resolves the inherited theme with the widget theme taking precedence.
+  StepsThemeData _resolveTheme(BuildContext context) {
+    return const StepsThemeData()
+        .merge(StepsTheme.maybeOf(context))
+        .merge(widget.theme);
+  }
 
-  Color _completedColor(BuildContext context) =>
-      widget.completedColor ?? Colors.green;
+  double _nodeSize(StepsThemeData theme) =>
+      widget.nodeSize ?? theme.nodeSize ?? 32;
 
-  Color _errorColor(BuildContext context) =>
-      widget.errorColor ?? Theme.of(context).colorScheme.error;
+  double _lineWidth(StepsThemeData theme) =>
+      widget.lineWidth ?? theme.lineWidth ?? 2;
 
-  Color _connectorColor(BuildContext context, StepStatus status) {
+  Color _activeColor(BuildContext context, StepsThemeData theme) =>
+      widget.activeColor ??
+      theme.activeColor ??
+      Theme.of(context).colorScheme.primary;
+
+  Color _completedColor(BuildContext context, StepsThemeData theme) =>
+      widget.completedColor ?? theme.completedColor ?? Colors.green;
+
+  Color _errorColor(BuildContext context, StepsThemeData theme) =>
+      widget.errorColor ??
+      theme.errorColor ??
+      Theme.of(context).colorScheme.error;
+
+  Color _pendingColor(BuildContext context, StepsThemeData theme) =>
+      widget.pendingColor ??
+      theme.pendingColor ??
+      Theme.of(context).colorScheme.outlineVariant;
+
+  Color _connectorColor(
+    BuildContext context,
+    StepsThemeData theme,
+    StepStatus status,
+  ) {
     if (status == StepStatus.completed) {
-      return _completedColor(context);
+      return _completedColor(context, theme);
     }
-    return Theme.of(context).colorScheme.outlineVariant;
+    return widget.pendingColor ??
+        theme.connectorColor ??
+        theme.pendingColor ??
+        Theme.of(context).colorScheme.outlineVariant;
   }
 
   @override
   Widget build(BuildContext context) {
-    return widget.direction == Axis.vertical
-        ? _buildVertical(context)
-        : _buildHorizontal(context);
+    final theme = _resolveTheme(context);
+    final padding = widget.padding ?? theme.padding ?? EdgeInsets.zero;
+
+    return Padding(
+      padding: padding,
+      child: widget.direction == Axis.vertical
+          ? _buildVertical(context, theme)
+          : _buildHorizontal(context, theme),
+    );
   }
 
-  Widget _buildHorizontal(BuildContext context) {
+  Widget _buildHorizontal(BuildContext context, StepsThemeData theme) {
     final step = _safeStep;
-    final content = widget.steps[step].content;
+    final item = widget.steps[step];
+    final hasContent = widget.contentBuilder != null || item.content != null;
+    final nodeSize = _nodeSize(theme);
 
     return Column(
       key: const Key('stepper-steps-horizontal'),
@@ -285,38 +411,66 @@ class _StepperStepsState extends State<StepperSteps> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var index = 0; index < widget.steps.length; index++) ...[
-                if (index > 0)
-                  Container(
-                    key: Key('stepper-steps-connector-${index - 1}'),
-                    width: 32,
-                    height: 2,
-                    margin: const EdgeInsets.only(top: _nodeSize / 2 + 7),
-                    color: _connectorColor(context, _statusFor(index - 1)),
-                  ),
-                _buildHorizontalStep(context, index),
+                if (index > 0) _buildConnector(context, theme, index - 1),
+                _buildHorizontalStep(context, theme, nodeSize, index),
               ],
             ],
           ),
         ),
-        if (content != null)
+        if (hasContent)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: KeyedSubtree(
               key: const Key('stepper-steps-content'),
-              child: content,
+              child: widget.contentBuilder?.call(context, item, step) ??
+                  item.content!,
             ),
           )
         else
           const SizedBox.shrink(),
-        _buildControls(context),
+        _buildControls(context, theme),
       ],
     );
   }
 
-  Widget _buildHorizontalStep(BuildContext context, int index) {
-    final theme = Theme.of(context);
+  Widget _buildConnector(
+    BuildContext context,
+    StepsThemeData theme,
+    int index,
+  ) {
+    final isCompleted = _statusFor(index) == StepStatus.completed;
+
+    if (widget.connectorBuilder != null) {
+      return KeyedSubtree(
+        key: Key('stepper-steps-connector-$index'),
+        child: widget.connectorBuilder!(
+          context,
+          index,
+          isCompleted,
+          Axis.horizontal,
+        ),
+      );
+    }
+
+    return Container(
+      key: Key('stepper-steps-connector-$index'),
+      width: 32,
+      height: _lineWidth(theme),
+      margin: EdgeInsets.only(top: _nodeSize(theme) / 2 + 7),
+      color: _connectorColor(context, theme, _statusFor(index)),
+    );
+  }
+
+  Widget _buildHorizontalStep(
+    BuildContext context,
+    StepsThemeData theme,
+    double nodeSize,
+    int index,
+  ) {
+    final materialTheme = Theme.of(context);
     final status = _statusFor(index);
     final isActive = index == _safeStep;
+    final item = widget.steps[index];
 
     return InkWell(
       key: Key('stepper-steps-step-$index'),
@@ -327,75 +481,79 @@ class _StepperStepsState extends State<StepperSteps> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildNode(context, index, status),
+            _buildNode(context, theme, nodeSize, index, status),
             const SizedBox(height: 6),
-            SizedBox(
-              width: 88,
-              child: Text(
-                widget.steps[index].title,
-                key: Key('stepper-steps-title-$index'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: status == StepStatus.disabled
-                      ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
-                      : isActive
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+            if (widget.labelBuilder != null)
+              widget.labelBuilder!(context, item, index, status)
+            else
+              SizedBox(
+                width: 88,
+                child: Text(
+                  item.title,
+                  key: Key('stepper-steps-title-$index'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style:
+                      (theme.titleStyle ?? materialTheme.textTheme.labelMedium)
+                          ?.copyWith(
+                    color: status == StepStatus.disabled
+                        ? materialTheme.colorScheme.onSurface.withValues(
+                            alpha: 0.38,
+                          )
+                        : isActive
+                            ? materialTheme.colorScheme.primary
+                            : materialTheme.colorScheme.onSurface,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildVertical(BuildContext context) {
+  Widget _buildVertical(BuildContext context, StepsThemeData theme) {
     return Column(
       key: const Key('stepper-steps-vertical'),
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var index = 0; index < widget.steps.length; index++)
-          _buildVerticalStep(context, index),
+          _buildVerticalStep(context, theme, index),
       ],
     );
   }
 
-  Widget _buildVerticalStep(BuildContext context, int index) {
-    final theme = Theme.of(context);
+  Widget _buildVerticalStep(
+    BuildContext context,
+    StepsThemeData theme,
+    int index,
+  ) {
+    final materialTheme = Theme.of(context);
     final step = _safeStep;
     final status = _statusFor(index);
     final item = widget.steps[index];
     final isActive = index == step;
     final isLast = index == widget.steps.length - 1;
+    final nodeSize = _nodeSize(theme);
+    final hasContent = widget.contentBuilder != null || item.content != null;
 
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: _nodeSize,
+            width: nodeSize,
             child: Column(
               children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _canTap(index) ? () => _handleStepTap(index) : null,
-                  child: _buildNode(context, index, status),
+                  child: _buildNode(context, theme, nodeSize, index, status),
                 ),
-                if (!isLast)
-                  Expanded(
-                    child: Center(
-                      child: Container(
-                        key: Key('stepper-steps-connector-$index'),
-                        width: 2,
-                        color: _connectorColor(context, status),
-                      ),
-                    ),
-                  ),
+                if (!isLast) _buildVerticalConnector(context, theme, index),
               ],
             ),
           ),
@@ -409,49 +567,58 @@ class _StepperStepsState extends State<StepperSteps> {
                   onTap: _canTap(index) ? () => _handleStepTap(index) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
-                          key: Key('stepper-steps-title-$index'),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: status == StepStatus.disabled
-                                ? theme.colorScheme.onSurface.withValues(
-                                    alpha: 0.38,
-                                  )
-                                : isActive
-                                    ? theme.colorScheme.primary
-                                    : theme.colorScheme.onSurface,
-                            fontWeight:
-                                isActive ? FontWeight.w600 : FontWeight.w400,
+                    child: widget.labelBuilder != null
+                        ? widget.labelBuilder!(context, item, index, status)
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.title,
+                                key: Key('stepper-steps-title-$index'),
+                                style: (theme.titleStyle ??
+                                        materialTheme.textTheme.titleMedium)
+                                    ?.copyWith(
+                                  color: status == StepStatus.disabled
+                                      ? materialTheme.colorScheme.onSurface
+                                          .withValues(alpha: 0.38)
+                                      : isActive
+                                          ? materialTheme.colorScheme.primary
+                                          : materialTheme.colorScheme.onSurface,
+                                  fontWeight: isActive
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                              if (item.subtitle != null &&
+                                  item.subtitle!.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  item.subtitle!,
+                                  key: Key('stepper-steps-subtitle-$index'),
+                                  style: (theme.subtitleStyle ??
+                                          materialTheme.textTheme.bodySmall)
+                                      ?.copyWith(
+                                    color: materialTheme
+                                        .colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ),
-                        if (item.subtitle != null &&
-                            item.subtitle!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            item.subtitle!,
-                            key: Key('stepper-steps-subtitle-$index'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
                   ),
                 ),
                 if (isActive) ...[
-                  if (item.content != null)
+                  if (hasContent)
                     Padding(
                       padding: const EdgeInsets.only(top: 8, bottom: 12),
                       child: KeyedSubtree(
                         key: Key('stepper-steps-content-$index'),
-                        child: item.content!,
+                        child:
+                            widget.contentBuilder?.call(context, item, index) ??
+                                item.content!,
                       ),
                     ),
-                  _buildControls(context),
+                  _buildControls(context, theme),
                 ],
                 if (!isLast) const SizedBox(height: 16),
               ],
@@ -462,8 +629,54 @@ class _StepperStepsState extends State<StepperSteps> {
     );
   }
 
-  Widget _buildNode(BuildContext context, int index, StepStatus status) {
-    final theme = Theme.of(context);
+  Widget _buildVerticalConnector(
+    BuildContext context,
+    StepsThemeData theme,
+    int index,
+  ) {
+    final isCompleted = _statusFor(index) == StepStatus.completed;
+
+    return Expanded(
+      child: Center(
+        child: widget.connectorBuilder != null
+            ? KeyedSubtree(
+                key: Key('stepper-steps-connector-$index'),
+                child: widget.connectorBuilder!(
+                  context,
+                  index,
+                  isCompleted,
+                  Axis.vertical,
+                ),
+              )
+            : Container(
+                key: Key('stepper-steps-connector-$index'),
+                width: _lineWidth(theme),
+                color: _connectorColor(context, theme, _statusFor(index)),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildNode(
+    BuildContext context,
+    StepsThemeData theme,
+    double nodeSize,
+    int index,
+    StepStatus status,
+  ) {
+    final materialTheme = Theme.of(context);
+
+    if (widget.nodeBuilder != null) {
+      return KeyedSubtree(
+        key: Key('stepper-steps-node-$index'),
+        child: widget.nodeBuilder!(
+          context,
+          widget.steps[index],
+          index,
+          status,
+        ),
+      );
+    }
 
     final Color background;
     final Color border;
@@ -471,25 +684,29 @@ class _StepperStepsState extends State<StepperSteps> {
 
     switch (status) {
       case StepStatus.completed:
-        background = _completedColor(context);
-        border = _completedColor(context);
+        background = _completedColor(context, theme);
+        border = _completedColor(context, theme);
         foreground = Colors.white;
       case StepStatus.active:
-        background = _activeColor(context);
-        border = _activeColor(context);
-        foreground = theme.colorScheme.onPrimary;
+        background = _activeColor(context, theme);
+        border = _activeColor(context, theme);
+        foreground = materialTheme.colorScheme.onPrimary;
       case StepStatus.error:
-        background = _errorColor(context);
-        border = _errorColor(context);
-        foreground = theme.colorScheme.onError;
+        background = _errorColor(context, theme);
+        border = _errorColor(context, theme);
+        foreground = materialTheme.colorScheme.onError;
       case StepStatus.disabled:
-        background = theme.colorScheme.onSurface.withValues(alpha: 0.08);
+        background = theme.disabledColor?.withValues(alpha: 0.12) ??
+            materialTheme.colorScheme.onSurface.withValues(alpha: 0.08);
         border = Colors.transparent;
-        foreground = theme.colorScheme.onSurface.withValues(alpha: 0.38);
+        foreground = theme.disabledColor ??
+            materialTheme.colorScheme.onSurface.withValues(alpha: 0.38);
       case StepStatus.pending:
-        background = theme.colorScheme.surface;
-        border = theme.colorScheme.outlineVariant;
-        foreground = theme.colorScheme.onSurfaceVariant;
+        background = materialTheme.colorScheme.surface;
+        border = _pendingColor(context, theme);
+        foreground = widget.pendingColor ??
+            theme.pendingColor ??
+            materialTheme.colorScheme.onSurfaceVariant;
     }
 
     final Widget child;
@@ -499,15 +716,15 @@ class _StepperStepsState extends State<StepperSteps> {
     } else {
       switch (status) {
         case StepStatus.completed:
-          child = Icon(Icons.check, size: 18, color: foreground);
+          child = Icon(Icons.check, size: nodeSize * 0.56, color: foreground);
         case StepStatus.error:
-          child = Icon(Icons.close, size: 18, color: foreground);
+          child = Icon(Icons.close, size: nodeSize * 0.56, color: foreground);
         case StepStatus.active:
         case StepStatus.pending:
         case StepStatus.disabled:
           child = Text(
             '${index + 1}',
-            style: theme.textTheme.labelLarge?.copyWith(
+            style: materialTheme.textTheme.labelLarge?.copyWith(
               color: foreground,
               fontWeight: FontWeight.w600,
             ),
@@ -517,8 +734,8 @@ class _StepperStepsState extends State<StepperSteps> {
 
     return Container(
       key: Key('stepper-steps-node-$index'),
-      width: _nodeSize,
-      height: _nodeSize,
+      width: nodeSize,
+      height: nodeSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: background,
@@ -526,25 +743,37 @@ class _StepperStepsState extends State<StepperSteps> {
         border: Border.all(color: border, width: 2),
       ),
       child: IconTheme(
-        data: IconThemeData(color: foreground, size: 18),
+        data: IconThemeData(color: foreground, size: nodeSize * 0.56),
         child: child,
       ),
     );
   }
 
-  Widget _buildControls(BuildContext context) {
+  Widget _buildControls(BuildContext context, StepsThemeData theme) {
     final isLast = _safeStep == widget.steps.length - 1;
+
+    if (widget.controlsBuilder != null) {
+      return widget.controlsBuilder!(
+        context,
+        _controller,
+        _handleNext,
+        _controller.previous,
+        isLast,
+      );
+    }
 
     return Row(
       children: [
         OutlinedButton(
           key: const Key('stepper-steps-back'),
+          style: theme.secondaryButtonStyle,
           onPressed: _controller.canGoPrevious ? _controller.previous : null,
           child: Text(widget.previousLabel),
         ),
         const Spacer(),
         FilledButton(
           key: const Key('stepper-steps-next'),
+          style: theme.primaryButtonStyle,
           onPressed: _handleNext,
           child: Text(isLast ? widget.finishLabel : widget.nextLabel),
         ),
