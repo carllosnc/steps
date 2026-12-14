@@ -11,6 +11,7 @@ library;
 
 export 'core/step_item.dart';
 export 'core/steps_controller.dart';
+export 'core/steps_theme.dart';
 export 'manual/manual_screen.dart';
 export 'manual/manual_steps.dart';
 export 'progress/progress_steps.dart';
