@@ -7,13 +7,19 @@ progress based forms, horizontal and vertical steppers, and status timelines.
 Every variation shares the same small data model, so you can move between
 layouts without rewriting your step data.
 
-<img src="steps-example.gif" width="200">
+## Screenshots
+
+| ManualSteps | ProgressSteps | StepperSteps (Horizontal) | StepperSteps (Vertical) | TimelineSteps |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/manual_steps.png" width="160"> | <img src="docs/screenshots/progress_steps.png" width="160"> | <img src="docs/screenshots/stepper_horizontal.png" width="160"> | <img src="docs/screenshots/stepper_vertical.png" width="160"> | <img src="docs/screenshots/timeline_steps.png" width="160"> |
 
 ## Installation
 
 ```yaml
 dependencies:
-  steps: ^1.0.0
+  steps:
+    git:
+      url: https://github.com/carllosnc/steps.git
 ```
 
 ```dart
@@ -311,15 +317,6 @@ The `example/` directory contains a gallery app with a demo for every widget:
 cd example
 flutter run
 ```
-
-## Migration from 0.0.1
-
-The `ManualSteps` and `ManualScreen` APIs are backward compatible: existing
-`ManualSteps(screens: [...], onExit: ...)` code keeps working. The `0.0.1`
-release threw an exception when fewer than two screens were provided; the widget
-now validates this when it is mounted and reports a `StateError`. The active and
-inactive dot colors were also swapped in `0.0.1` and are now applied correctly
-(`selectedDotColor` for the active dot, `dotColor` for the others).
 
 ## License
 
