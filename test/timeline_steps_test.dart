@@ -180,4 +180,136 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('timeline-steps-list')), findsOneWidget);
   });
+
+  testWidgets('supports custom node and connector builders', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        TimelineSteps(
+          steps: _timelineSteps(),
+          nodeBuilder: (context, step, index) {
+            return Container(
+              key: Key('custom-node-$index'),
+              width: 20,
+              height: 20,
+              color: Colors.pink,
+            );
+          },
+          connectorBuilder: (context, step, index, isLast) {
+            return Container(
+              key: Key('custom-line-$index'),
+              width: 6,
+              color: Colors.blueGrey,
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('custom-node-0')), findsOneWidget);
+    expect(find.byKey(const Key('custom-node-4')), findsOneWidget);
+    expect(find.byKey(const Key('timeline-steps-node-0')), findsOneWidget);
+    expect(find.byKey(const Key('custom-line-0')), findsOneWidget);
+    expect(find.byKey(const Key('custom-line-3')), findsOneWidget);
+    expect(find.byKey(const Key('custom-line-4')), findsNothing);
+  });
+
+  testWidgets('supports custom content and timestamp builders', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        TimelineSteps(
+          steps: _timelineSteps(),
+          contentBuilder: (context, step, index) {
+            return Text('Body ${step.title}');
+          },
+          timestampBuilder: (context, step, index) {
+            return Text(
+              'Time $index',
+              key: Key('custom-timestamp-$index'),
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('Body Order placed'), findsOneWidget);
+    expect(find.text('Receipt sent by email'), findsNothing);
+    expect(find.byKey(const Key('custom-timestamp-0')), findsOneWidget);
+    expect(find.text('Time 0'), findsOneWidget);
+    expect(find.text('09:24'), findsNothing);
+  });
+
+  testWidgets('supports a custom item builder', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        TimelineSteps(
+          steps: _timelineSteps(),
+          itemBuilder: (context, step, index) {
+            return ListTile(
+              key: Key('custom-item-$index'),
+              title: Text('Custom ${step.title}'),
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('custom-item-0')), findsOneWidget);
+    expect(find.text('Custom Order placed'), findsOneWidget);
+    expect(find.byKey(const Key('timeline-steps-node-0')), findsNothing);
+    expect(find.byKey(const Key('timeline-steps-line-0')), findsNothing);
+  });
+
+  testWidgets('applies theme padding, connector color and geometry', (
+    tester,
+  ) async {
+    const padding = EdgeInsets.all(8);
+
+    await tester.pumpWidget(
+      _app(
+        TimelineSteps(
+          steps: _timelineSteps(),
+          theme: const StepsThemeData(
+            padding: padding,
+            connectorColor: Colors.pink,
+            nodeSize: 40,
+            lineWidth: 4,
+          ),
+        ),
+      ),
+    );
+
+    final node = tester.widget<Container>(
+      find.byKey(const Key('timeline-steps-node-0')),
+    );
+    final line = tester.widget<Container>(
+      find.byKey(const Key('timeline-steps-line-0')),
+    );
+    final list = find.byKey(const Key('timeline-steps-list'));
+    final outerPadding = tester.widget<Padding>(
+      find.ancestor(of: list, matching: find.byType(Padding)).first,
+    );
+
+    expect(node.constraints?.maxWidth, 40);
+    expect(line.constraints?.maxWidth, 4);
+    expect(line.color, Colors.pink);
+    expect(outerPadding.padding, padding);
+  });
+
+  testWidgets('explicit connector color overrides the theme', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        TimelineSteps(
+          steps: _timelineSteps(),
+          connectorColor: Colors.orange,
+          theme: const StepsThemeData(connectorColor: Colors.pink),
+        ),
+      ),
+    );
+
+    final line = tester.widget<Container>(
+      find.byKey(const Key('timeline-steps-line-0')),
+    );
+
+    expect(line.color, Colors.orange);
+  });
 }
