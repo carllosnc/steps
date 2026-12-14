@@ -350,4 +350,184 @@ void main() {
 
     expect(tester.takeException(), isA<StateError>());
   });
+
+  testWidgets('supports a custom progress builder', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ProgressSteps(
+          steps: _steps(),
+          progressBuilder: (context, currentStep, totalSteps) {
+            return Text(
+              'Progress $currentStep of $totalSteps',
+              key: const Key('custom-progress'),
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('Progress 0 of 3'), findsOneWidget);
+    expect(
+      find.byKey(const Key('progress-steps-segmented')),
+      findsNothing,
+    );
+    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Account form'), findsOneWidget);
+  });
+
+  testWidgets('supports a custom content builder', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ProgressSteps(
+          steps: _steps(),
+          contentBuilder: (context, step, index) {
+            return Text('Custom ${step.title} at $index');
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('Custom Account at 0'), findsOneWidget);
+    expect(find.text('Account form'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('progress-steps-next')));
+    await tester.pump();
+
+    expect(find.text('Custom Profile at 1'), findsOneWidget);
+  });
+
+  testWidgets('applies padding, bar height and bar radius', (tester) async {
+    const padding = EdgeInsets.all(12);
+
+    await tester.pumpWidget(
+      _app(
+        ProgressSteps(
+          steps: _steps(),
+          padding: padding,
+          progressBarHeight: 10,
+          progressBarRadius: BorderRadius.all(Radius.circular(4)),
+        ),
+      ),
+    );
+
+    final column = find.byKey(const Key('progress-steps'));
+    final outerPadding = tester.widget<Padding>(
+      find.ancestor(of: column, matching: find.byType(Padding)).first,
+    );
+    final segment = tester.widget<Container>(
+      find.byKey(const Key('progress-steps-segment-0')),
+    );
+    final decoration = segment.decoration! as BoxDecoration;
+
+    expect(outerPadding.padding, padding);
+    expect(segment.constraints?.maxHeight, 10);
+    expect(decoration.borderRadius, BorderRadius.circular(4));
+  });
+
+  testWidgets('applies theme colors and text styles', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        ProgressSteps(
+          steps: _steps(),
+          theme: const StepsThemeData(
+            activeColor: Colors.purple,
+            inactiveColor: Colors.grey,
+            titleStyle: TextStyle(fontSize: 28),
+            subtitleStyle: TextStyle(fontSize: 14),
+            counterStyle: TextStyle(fontSize: 11),
+          ),
+        ),
+      ),
+    );
+
+    final activeSegment = tester.widget<Container>(
+      find.byKey(const Key('progress-steps-segment-0')),
+    );
+    final inactiveSegment = tester.widget<Container>(
+      find.byKey(const Key('progress-steps-segment-1')),
+    );
+
+    expect(
+      (activeSegment.decoration! as BoxDecoration).color,
+      Colors.purple,
+    );
+    expect(
+      (inactiveSegment.decoration! as BoxDecoration).color,
+      Colors.grey,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('progress-steps-title'))).style,
+      const TextStyle(fontSize: 28),
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('progress-steps-subtitle')))
+          .style,
+      const TextStyle(fontSize: 14),
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('progress-steps-counter')))
+          .style,
+      const TextStyle(fontSize: 11),
+    );
+  });
+
+  testWidgets('uses theme lineWidth and borderRadius for the bar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        ProgressSteps(
+          steps: _steps(),
+          theme: const StepsThemeData(
+            lineWidth: 8,
+            borderRadius: BorderRadius.all(Radius.circular(2)),
+          ),
+        ),
+      ),
+    );
+
+    final segment = tester.widget<Container>(
+      find.byKey(const Key('progress-steps-segment-0')),
+    );
+    final decoration = segment.decoration! as BoxDecoration;
+
+    expect(segment.constraints?.maxHeight, 8);
+    expect(decoration.borderRadius, BorderRadius.circular(2));
+  });
+
+  testWidgets('applies primary and secondary button styles', (tester) async {
+    const primary = ButtonStyle(
+      backgroundColor: WidgetStatePropertyAll(Colors.black),
+    );
+    const secondary = ButtonStyle(
+      foregroundColor: WidgetStatePropertyAll(Colors.blue),
+    );
+
+    await tester.pumpWidget(
+      _app(
+        ProgressSteps(
+          steps: _steps(),
+          theme: const StepsThemeData(
+            primaryButtonStyle: primary,
+            secondaryButtonStyle: secondary,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('progress-steps-next')))
+          .style,
+      primary,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('progress-steps-back')))
+          .style,
+      secondary,
+    );
+  });
 }
