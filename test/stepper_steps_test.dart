@@ -303,4 +303,241 @@ void main() {
 
     expect(tester.takeException(), isA<StateError>());
   });
+
+  testWidgets('supports a custom node builder', (tester) async {
+    final statuses = <StepStatus>[];
+
+    await tester.pumpWidget(
+      _app(
+        StepperSteps(
+          steps: _steps(),
+          nodeBuilder: (context, step, index, status) {
+            statuses.add(status);
+            return Container(
+              key: Key('custom-node-$index'),
+              width: 24,
+              height: 24,
+              color: status == StepStatus.active ? Colors.red : Colors.grey,
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('custom-node-0')), findsOneWidget);
+    expect(find.byKey(const Key('custom-node-1')), findsOneWidget);
+    expect(find.byKey(const Key('custom-node-2')), findsOneWidget);
+    expect(statuses, [
+      StepStatus.active,
+      StepStatus.pending,
+      StepStatus.pending,
+    ]);
+  });
+
+  testWidgets('supports a custom connector builder', (tester) async {
+    final connectors = <int>[];
+    final directions = <Axis>[];
+
+    await tester.pumpWidget(
+      _app(
+        StepperSteps(
+          steps: _steps(),
+          connectorBuilder: (context, index, isCompleted, direction) {
+            connectors.add(index);
+            directions.add(direction);
+            return Container(
+              key: Key('custom-connector-$index'),
+              width: 16,
+              height: 4,
+              color: isCompleted ? Colors.green : Colors.grey,
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(connectors, [0, 1]);
+    expect(directions, [Axis.horizontal, Axis.horizontal]);
+    expect(find.byKey(const Key('custom-connector-0')), findsOneWidget);
+    expect(find.byKey(const Key('custom-connector-1')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('stepper-steps-next')));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<Container>(find.byKey(const Key('custom-connector-0')))
+          .color,
+      Colors.green,
+    );
+  });
+
+  testWidgets('supports custom labels and content', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        StepperSteps(
+          steps: _steps(),
+          labelBuilder: (context, step, index, status) {
+            return Text(
+              'Label ${step.title}',
+              key: Key('custom-label-$index'),
+            );
+          },
+          contentBuilder: (context, step, index) {
+            return Text('Body ${step.title}');
+          },
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('custom-label-0')), findsOneWidget);
+    expect(find.text('Label Account'), findsOneWidget);
+    expect(find.text('Body Account'), findsOneWidget);
+    expect(find.text('Account form'), findsNothing);
+    expect(find.byKey(const Key('stepper-steps-title-0')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('stepper-steps-next')));
+    await tester.pump();
+
+    expect(find.text('Body Profile'), findsOneWidget);
+  });
+
+  testWidgets('supports a custom controls builder', (tester) async {
+    var lastStep = false;
+
+    await tester.pumpWidget(
+      _app(
+        StepperSteps(
+          steps: _steps(),
+          controlsBuilder: (
+            context,
+            controller,
+            onContinue,
+            onPrevious,
+            isLastStep,
+          ) {
+            lastStep = isLastStep;
+            return Row(
+              children: [
+                TextButton(
+                  key: const Key('custom-back'),
+                  onPressed: onPrevious,
+                  child: const Text('Back'),
+                ),
+                TextButton(
+                  key: const Key('custom-continue'),
+                  onPressed: onContinue,
+                  child: const Text('Continue'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.byKey(const Key('stepper-steps-next')), findsNothing);
+    expect(lastStep, isFalse);
+
+    await tester.tap(find.byKey(const Key('custom-continue')));
+    await tester.pump();
+
+    expect(find.text('Profile form'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('custom-back')));
+    await tester.pump();
+
+    expect(find.text('Account form'), findsOneWidget);
+  });
+
+  testWidgets('applies padding, node size, line width and pending color', (
+    tester,
+  ) async {
+    const padding = EdgeInsets.all(10);
+
+    await tester.pumpWidget(
+      _app(
+        StepperSteps(
+          steps: _steps(),
+          padding: padding,
+          nodeSize: 40,
+          lineWidth: 4,
+          pendingColor: Colors.amber,
+        ),
+      ),
+    );
+
+    final node = tester.widget<Container>(_node(0));
+    final connector = tester.widget<Container>(
+      find.byKey(const Key('stepper-steps-connector-0')),
+    );
+    final horizontal = find.byKey(const Key('stepper-steps-horizontal'));
+    final outerPadding = tester.widget<Padding>(
+      find.ancestor(of: horizontal, matching: find.byType(Padding)).first,
+    );
+
+    expect(node.constraints?.maxWidth, 40);
+    expect(node.constraints?.maxHeight, 40);
+    expect(connector.constraints?.maxHeight, 4);
+    expect(connector.color, Colors.amber);
+    expect(outerPadding.padding, padding);
+  });
+
+  testWidgets('applies node and line sizes from the theme', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        StepperSteps(
+          steps: _steps(),
+          theme: const StepsThemeData(
+            nodeSize: 44,
+            lineWidth: 5,
+            pendingColor: Colors.amber,
+          ),
+        ),
+      ),
+    );
+
+    final node = tester.widget<Container>(_node(0));
+    final connector = tester.widget<Container>(
+      find.byKey(const Key('stepper-steps-connector-0')),
+    );
+
+    expect(node.constraints?.maxWidth, 44);
+    expect(connector.constraints?.maxHeight, 5);
+    expect(connector.color, Colors.amber);
+  });
+
+  testWidgets('applies primary and secondary button styles', (tester) async {
+    const primary = ButtonStyle(
+      backgroundColor: WidgetStatePropertyAll(Colors.black),
+    );
+    const secondary = ButtonStyle(
+      foregroundColor: WidgetStatePropertyAll(Colors.blue),
+    );
+
+    await tester.pumpWidget(
+      _app(
+        StepperSteps(
+          steps: _steps(),
+          theme: const StepsThemeData(
+            primaryButtonStyle: primary,
+            secondaryButtonStyle: secondary,
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('stepper-steps-next')))
+          .style,
+      primary,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('stepper-steps-back')))
+          .style,
+      secondary,
+    );
+  });
 }
