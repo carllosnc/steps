@@ -16,6 +16,10 @@ class ManualDemoPage extends StatelessWidget {
         selectedDotColor: Colors.white,
         onSkip: () => Navigator.of(context).pop(),
         onExit: () => Navigator.of(context).pop(),
+        skipText: const Text(
+          'Skip',
+          style: TextStyle(color: Colors.white),
+        ),
         screens: [
           _screen(
             color: const Color(0xFFE53935),
