@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/step_item.dart';
 import '../core/steps_controller.dart';
+import '../core/steps_theme.dart';
 
 /// A compact, progress-bar driven step flow for forms, quizzes and surveys.
 ///
@@ -48,6 +49,12 @@ class ProgressSteps extends StatefulWidget {
     this.finishLabel = 'Finish',
     this.headerBuilder,
     this.controlsBuilder,
+    this.theme,
+    this.padding,
+    this.progressBarHeight = 6.0,
+    this.progressBarRadius,
+    this.progressBuilder,
+    this.contentBuilder,
   }) : assert(initialStep >= 0, 'initialStep must not be negative.');
 
   /// The steps displayed by the widget.
@@ -103,6 +110,48 @@ class ProgressSteps extends StatefulWidget {
   /// Replaces the default back and next controls.
   final Widget Function(BuildContext context, StepsController controller)?
       controlsBuilder;
+
+  /// Theme applied to this widget.
+  ///
+  /// Overrides a [StepsTheme] ancestor but is overridden by explicit widget
+  /// parameters such as [activeColor] and [inactiveColor].
+  final StepsThemeData? theme;
+
+  /// Padding applied around the whole step flow.
+  ///
+  /// Overrides [StepsThemeData.padding].
+  final EdgeInsetsGeometry? padding;
+
+  /// Height of the segmented or continuous progress bar.
+  ///
+  /// When left at its default of `6.0`, [StepsThemeData.lineWidth] is used
+  /// instead when available.
+  final double progressBarHeight;
+
+  /// Corner radius of the progress bar.
+  ///
+  /// Defaults to a fully rounded bar based on [progressBarHeight] and falls
+  /// back to [StepsThemeData.borderRadius] when available.
+  final BorderRadiusGeometry? progressBarRadius;
+
+  /// Replaces the progress bar shown at the top of the header.
+  ///
+  /// The counter, title and subtitle are still rendered below the custom
+  /// progress widget.
+  final Widget Function(
+    BuildContext context,
+    int currentStep,
+    int totalSteps,
+  )? progressBuilder;
+
+  /// Builds the content area for the current step.
+  ///
+  /// Replaces the default [StepItem.content].
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+  )? contentBuilder;
 
   @override
   State<ProgressSteps> createState() => _ProgressStepsState();
@@ -207,87 +256,126 @@ class _ProgressStepsState extends State<ProgressSteps> {
     return step;
   }
 
+  /// Resolves the inherited theme with the widget theme taking precedence.
+  StepsThemeData _resolveTheme(BuildContext context) {
+    return const StepsThemeData()
+        .merge(StepsTheme.maybeOf(context))
+        .merge(widget.theme);
+  }
+
+  double _effectiveBarHeight(StepsThemeData theme) {
+    if (widget.progressBarHeight == 6.0) {
+      return theme.lineWidth ?? widget.progressBarHeight;
+    }
+    return widget.progressBarHeight;
+  }
+
+  BorderRadiusGeometry _effectiveBarRadius(
+    StepsThemeData theme,
+    double height,
+  ) {
+    return widget.progressBarRadius ??
+        theme.borderRadius ??
+        BorderRadius.circular(height / 2);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = _resolveTheme(context);
+    final padding = widget.padding ?? theme.padding ?? EdgeInsets.zero;
     final step = _safeStep;
     final item = widget.steps[step];
     final total = widget.steps.length;
 
-    return Column(
-      key: const Key('progress-steps'),
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.headerBuilder != null)
-          widget.headerBuilder!(context, step, total)
-        else
-          _buildHeader(context, item, step, total),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: KeyedSubtree(
-            key: const Key('progress-steps-content'),
-            child: item.content ?? const SizedBox.shrink(),
+    return Padding(
+      padding: padding,
+      child: Column(
+        key: const Key('progress-steps'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.headerBuilder != null)
+            widget.headerBuilder!(context, step, total)
+          else
+            _buildHeader(context, theme, item, step, total),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: KeyedSubtree(
+              key: const Key('progress-steps-content'),
+              child: widget.contentBuilder?.call(context, item, step) ??
+                  item.content ??
+                  const SizedBox.shrink(),
+            ),
           ),
-        ),
-        widget.controlsBuilder?.call(context, _controller) ??
-            _buildControls(context, step, total),
-      ],
+          widget.controlsBuilder?.call(context, _controller) ??
+              _buildControls(context, theme, step, total),
+        ],
+      ),
     );
   }
 
   Widget _buildHeader(
     BuildContext context,
+    StepsThemeData theme,
     StepItem item,
     int step,
     int total,
   ) {
-    final theme = Theme.of(context);
-    final activeColor = widget.activeColor ?? theme.colorScheme.primary;
-    final inactiveColor =
-        widget.inactiveColor ?? theme.colorScheme.surfaceContainerHighest;
+    final materialTheme = Theme.of(context);
+    final activeColor = widget.activeColor ??
+        theme.activeColor ??
+        materialTheme.colorScheme.primary;
+    final inactiveColor = widget.inactiveColor ??
+        theme.inactiveColor ??
+        materialTheme.colorScheme.surfaceContainerHighest;
+    final barHeight = _effectiveBarHeight(theme);
+    final barRadius = _effectiveBarRadius(theme, barHeight);
+
+    final progress = widget.progressBuilder?.call(context, step, total) ??
+        (widget.segmented
+            ? Row(
+                key: const Key('progress-steps-segmented'),
+                children: [
+                  for (var index = 0; index < total; index++) ...[
+                    if (index > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: Container(
+                        key: Key('progress-steps-segment-$index'),
+                        height: barHeight,
+                        decoration: BoxDecoration(
+                          color: index <= step ? activeColor : inactiveColor,
+                          borderRadius: barRadius,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              )
+            : ClipRRect(
+                key: const Key('progress-steps-continuous'),
+                borderRadius: barRadius,
+                child: LinearProgressIndicator(
+                  value: (step + 1) / total,
+                  minHeight: barHeight,
+                  color: activeColor,
+                  backgroundColor: inactiveColor,
+                ),
+              ));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.segmented)
-          Row(
-            key: const Key('progress-steps-segmented'),
-            children: [
-              for (var index = 0; index < total; index++) ...[
-                if (index > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: Container(
-                    key: Key('progress-steps-segment-$index'),
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: index <= step ? activeColor : inactiveColor,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          )
-        else
-          ClipRRect(
-            key: const Key('progress-steps-continuous'),
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: (step + 1) / total,
-              minHeight: 6,
-              color: activeColor,
-              backgroundColor: inactiveColor,
-            ),
-          ),
+        progress,
         if (widget.showStepCounter)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text(
               'Step ${step + 1} of $total',
               key: const Key('progress-steps-counter'),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.counterStyle ??
+                  materialTheme.textTheme.labelMedium?.copyWith(
+                    color: materialTheme.colorScheme.onSurfaceVariant,
+                  ),
             ),
           ),
         if (item.title.isNotEmpty)
@@ -296,7 +384,7 @@ class _ProgressStepsState extends State<ProgressSteps> {
             child: Text(
               item.title,
               key: const Key('progress-steps-title'),
-              style: theme.textTheme.titleLarge,
+              style: theme.titleStyle ?? materialTheme.textTheme.titleLarge,
             ),
           ),
         if (item.subtitle != null && item.subtitle!.isNotEmpty)
@@ -305,28 +393,36 @@ class _ProgressStepsState extends State<ProgressSteps> {
             child: Text(
               item.subtitle!,
               key: const Key('progress-steps-subtitle'),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.subtitleStyle ??
+                  materialTheme.textTheme.bodyMedium?.copyWith(
+                    color: materialTheme.colorScheme.onSurfaceVariant,
+                  ),
             ),
           ),
       ],
     );
   }
 
-  Widget _buildControls(BuildContext context, int step, int total) {
+  Widget _buildControls(
+    BuildContext context,
+    StepsThemeData theme,
+    int step,
+    int total,
+  ) {
     final isLast = step == total - 1;
 
     return Row(
       children: [
         OutlinedButton(
           key: const Key('progress-steps-back'),
+          style: theme.secondaryButtonStyle,
           onPressed: _controller.canGoPrevious ? _controller.previous : null,
           child: Text(widget.previousLabel),
         ),
         const Spacer(),
         FilledButton(
           key: const Key('progress-steps-next'),
+          style: theme.primaryButtonStyle,
           onPressed: isLast ? _finish : _controller.next,
           child: Text(isLast ? widget.finishLabel : widget.nextLabel),
         ),
