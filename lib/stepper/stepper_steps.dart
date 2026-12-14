@@ -153,9 +153,8 @@ class _StepperStepsState extends State<StepperSteps> {
   void _bindController() {
     final externalController = widget.controller;
     if (externalController == null) {
-      final initialStep = widget.initialStep < widget.steps.length
-          ? widget.initialStep
-          : 0;
+      final initialStep =
+          widget.initialStep < widget.steps.length ? widget.initialStep : 0;
       _internalController = StepsController(
         initialStep: initialStep,
         totalSteps: widget.steps.length,
@@ -342,8 +341,8 @@ class _StepperStepsState extends State<StepperSteps> {
                   color: status == StepStatus.disabled
                       ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
                       : isActive
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurface,
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface,
                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
@@ -384,9 +383,7 @@ class _StepperStepsState extends State<StepperSteps> {
               children: [
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _canTap(index)
-                      ? () => _handleStepTap(index)
-                      : null,
+                  onTap: _canTap(index) ? () => _handleStepTap(index) : null,
                   child: _buildNode(context, index, status),
                 ),
                 if (!isLast)
@@ -409,9 +406,7 @@ class _StepperStepsState extends State<StepperSteps> {
               children: [
                 InkWell(
                   key: Key('stepper-steps-step-$index'),
-                  onTap: _canTap(index)
-                      ? () => _handleStepTap(index)
-                      : null,
+                  onTap: _canTap(index) ? () => _handleStepTap(index) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Column(
@@ -426,11 +421,10 @@ class _StepperStepsState extends State<StepperSteps> {
                                     alpha: 0.38,
                                   )
                                 : isActive
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurface,
-                            fontWeight: isActive
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurface,
+                            fontWeight:
+                                isActive ? FontWeight.w600 : FontWeight.w400,
                           ),
                         ),
                         if (item.subtitle != null &&

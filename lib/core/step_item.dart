@@ -72,7 +72,6 @@ class StepItem {
   }
 
   @override
-  String toString() =>
-      'StepItem(title: $title, status: ${status.name}, '
+  String toString() => 'StepItem(title: $title, status: ${status.name}, '
       'subtitle: $subtitle, timestamp: $timestamp)';
 }

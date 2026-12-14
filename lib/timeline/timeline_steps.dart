@@ -88,9 +88,7 @@ class TimelineSteps extends StatelessWidget {
         step: steps[index],
         index: index,
         isLast: index == steps.length - 1,
-        onTap: onStepTapped == null
-            ? null
-            : () => onStepTapped!(index),
+        onTap: onStepTapped == null ? null : () => onStepTapped!(index),
         activeColor: activeColor,
         completedColor: completedColor,
         errorColor: errorColor,
@@ -130,8 +128,7 @@ class _TimelineStep extends StatelessWidget {
   Color _active(BuildContext context) =>
       activeColor ?? Theme.of(context).colorScheme.primary;
 
-  Color _completed(BuildContext context) =>
-      completedColor ?? Colors.green;
+  Color _completed(BuildContext context) => completedColor ?? Colors.green;
 
   Color _error(BuildContext context) =>
       errorColor ?? Theme.of(context).colorScheme.error;
@@ -256,12 +253,12 @@ class _TimelineStep extends StatelessWidget {
         foreground = Theme.of(context).colorScheme.onError;
       case StepStatus.disabled:
         background = Theme.of(context).colorScheme.onSurface.withValues(
-          alpha: 0.08,
-        );
+              alpha: 0.08,
+            );
         border = Colors.transparent;
         foreground = Theme.of(context).colorScheme.onSurface.withValues(
-          alpha: 0.38,
-        );
+              alpha: 0.38,
+            );
       case StepStatus.pending:
         background = Theme.of(context).colorScheme.surface;
         border = _pending(context);

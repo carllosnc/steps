@@ -59,7 +59,8 @@ void main() {
     expect(tester.takeException(), isA<StateError>());
   });
 
-  testWidgets('uses the selected color for the active dot and the default '
+  testWidgets(
+      'uses the selected color for the active dot and the default '
       'color for the inactive dots', (tester) async {
     await tester.pumpWidget(_app(ManualSteps(screens: _screens())));
 

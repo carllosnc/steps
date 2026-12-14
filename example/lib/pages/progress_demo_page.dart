@@ -155,7 +155,8 @@ class _ProgressDemoPageState extends State<ProgressDemoPage> {
 
   void _submit() {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Account created for ${_plan.toLowerCase()} plan')),
+      SnackBar(
+          content: Text('Account created for ${_plan.toLowerCase()} plan')),
     );
     _controller.jumpTo(0);
   }

@@ -98,12 +98,11 @@ class ProgressSteps extends StatefulWidget {
     BuildContext context,
     int currentStep,
     int totalSteps,
-  )?
-  headerBuilder;
+  )? headerBuilder;
 
   /// Replaces the default back and next controls.
   final Widget Function(BuildContext context, StepsController controller)?
-  controlsBuilder;
+      controlsBuilder;
 
   @override
   State<ProgressSteps> createState() => _ProgressStepsState();
@@ -159,9 +158,8 @@ class _ProgressStepsState extends State<ProgressSteps> {
   void _bindController() {
     final externalController = widget.controller;
     if (externalController == null) {
-      final initialStep = widget.initialStep < widget.steps.length
-          ? widget.initialStep
-          : 0;
+      final initialStep =
+          widget.initialStep < widget.steps.length ? widget.initialStep : 0;
       _internalController = StepsController(
         initialStep: initialStep,
         totalSteps: widget.steps.length,

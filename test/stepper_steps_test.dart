@@ -48,9 +48,11 @@ void main() {
     expect(find.text('Account form'), findsOneWidget);
     expect(find.text('Profile form'), findsNothing);
     expect(
-      tester.widget<OutlinedButton>(
-        find.byKey(const Key('stepper-steps-back')),
-      ).onPressed,
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const Key('stepper-steps-back')),
+          )
+          .onPressed,
       isNull,
     );
   });
@@ -65,9 +67,11 @@ void main() {
     expect(find.text('Account form'), findsNothing);
     expect(_contains(_node(0), Icons.check), isTrue);
     expect(
-      tester.widget<OutlinedButton>(
-        find.byKey(const Key('stepper-steps-back')),
-      ).onPressed,
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const Key('stepper-steps-back')),
+          )
+          .onPressed,
       isNotNull,
     );
 

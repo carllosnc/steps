@@ -19,16 +19,16 @@ class StepsController extends ChangeNotifier {
   /// [totalSteps] must be greater than or equal to `1` and [initialStep] must
   /// be a valid index in the range `[0, totalSteps)`.
   StepsController({int initialStep = 0, required int totalSteps})
-    : assert(
-        totalSteps >= 1,
-        'totalSteps must be greater than or equal to 1.',
-      ),
-      assert(
-        initialStep >= 0 && initialStep < totalSteps,
-        'initialStep must be in the range [0, totalSteps).',
-      ),
-      _currentStep = initialStep,
-      _totalSteps = totalSteps;
+      : assert(
+          totalSteps >= 1,
+          'totalSteps must be greater than or equal to 1.',
+        ),
+        assert(
+          initialStep >= 0 && initialStep < totalSteps,
+          'initialStep must be in the range [0, totalSteps).',
+        ),
+        _currentStep = initialStep,
+        _totalSteps = totalSteps;
 
   int _currentStep;
   int _totalSteps;

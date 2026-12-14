@@ -278,11 +278,9 @@ class _ManualStepsState extends State<ManualSteps> {
                           spacing: 10,
                           runSpacing: 6,
                           children: [
-                            for (
-                              var index = 0;
-                              index < widget.screens.length;
-                              index++
-                            )
+                            for (var index = 0;
+                                index < widget.screens.length;
+                                index++)
                               _buildDot(index),
                           ],
                         ),
@@ -370,9 +368,7 @@ class _ManualStepsState extends State<ManualSteps> {
           key: const Key('manual-steps-previous'),
           style: _buttonStyle(),
           icon: const Icon(Icons.chevron_left),
-          onPressed: isFirstPage
-              ? null
-              : () => _goToPage(_currentPage - 1),
+          onPressed: isFirstPage ? null : () => _goToPage(_currentPage - 1),
         ),
       ),
     );
