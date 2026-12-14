@@ -1,0 +1,72 @@
+# steps
+
+> A Flutter package providing four customizable step-based UI components (`ManualSteps`, `ProgressSteps`, `StepperSteps`, `TimelineSteps`) backed by a shared `StepsController`, `StepItem`, and `StepsTheme`.
+
+Import:
+```dart
+import 'package:steps/steps.dart';
+```
+
+## Core Types
+
+- `StepsController` (`ChangeNotifier`):
+  - `StepsController({int initialStep = 0, int totalSteps = 0})`
+  - `currentStep`, `totalSteps`, `canGoNext`, `canGoPrevious`
+  - `next()`, `previous()`, `jumpTo(int index)`, `setTotalSteps(int total)`
+- `StepItem`:
+  - `StepItem({required String title, String? subtitle, Widget? content, Widget? icon, StepStatus status = StepStatus.pending, DateTime? timestamp, String? timestampLabel})`
+- `StepStatus`: `pending | active | completed | error | disabled`
+- `StepsTheme` / `StepsThemeData`:
+  - Wrap any subtree in `StepsTheme(data: StepsThemeData(...), child: ...)` or pass `theme: StepsThemeData(...)` directly to any component.
+  - Precedence: widget parameter > `widget.theme` > `StepsTheme.maybeOf(context)` > Material `Theme`.
+
+## Components
+
+### 1. ManualSteps (Onboarding / Welcome)
+Full-screen swipeable `PageView` with dot indicators, Skip, Back, and Next/Exit controls.
+```dart
+ManualSteps(
+  screens: [
+    ManualScreen(title: 'Welcome', description: '...', icon: Icon(Icons.star)),
+    ManualScreen(title: 'Ready', description: '...', icon: Icon(Icons.check)),
+  ],
+  onExit: () {},
+  onSkip: () {},
+)
+```
+
+### 2. ProgressSteps (Forms / Surveys)
+Top progress bar (segmented or continuous) with `Step X of Y` label and Back/Next/Finish controls.
+```dart
+ProgressSteps(
+  steps: [
+    StepItem(title: 'Account', content: Text('Form 1')),
+    StepItem(title: 'Confirm', content: Text('Form 2')),
+  ],
+  onComplete: () {},
+)
+```
+
+### 3. StepperSteps (Horizontal / Vertical Wizards)
+Numbered or icon nodes connected by lines, supporting `Axis.horizontal` and `Axis.vertical`, validation (`canContinue`), and tap navigation.
+```dart
+StepperSteps(
+  axis: Axis.vertical,
+  steps: [
+    StepItem(title: 'Shipping', content: Text('Address')),
+    StepItem(title: 'Payment', content: Text('Card')),
+  ],
+  onComplete: () {},
+)
+```
+
+### 4. TimelineSteps (Order Tracking / Process Logs)
+Vertical timeline with status nodes, connector lines, optional timestamps, subtitles, and custom bodies.
+```dart
+TimelineSteps(
+  steps: [
+    StepItem(title: 'Ordered', status: StepStatus.completed, timestampLabel: '10:00'),
+    StepItem(title: 'Shipped', status: StepStatus.active, timestampLabel: '12:30'),
+  ],
+)
+```
