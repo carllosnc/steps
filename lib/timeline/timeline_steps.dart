@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/step_item.dart';
+import '../core/steps_theme.dart';
 
 /// A vertical timeline used to display statuses, checklists and process logs.
 ///
@@ -40,6 +41,14 @@ class TimelineSteps extends StatelessWidget {
     this.nodeSize = 24.0,
     this.shrinkWrap = false,
     this.physics,
+    this.theme,
+    this.padding,
+    this.connectorColor,
+    this.nodeBuilder,
+    this.connectorBuilder,
+    this.itemBuilder,
+    this.contentBuilder,
+    this.timestampBuilder,
   });
 
   /// The steps rendered from top to bottom.
@@ -77,24 +86,106 @@ class TimelineSteps extends StatelessWidget {
   /// Scroll physics forwarded to the internal [ListView].
   final ScrollPhysics? physics;
 
+  /// Theme applied to this widget.
+  ///
+  /// Overrides a [StepsTheme] ancestor but is overridden by explicit widget
+  /// parameters such as [activeColor] and [nodeSize].
+  final StepsThemeData? theme;
+
+  /// Padding applied around the timeline list.
+  ///
+  /// Overrides [StepsThemeData.padding].
+  final EdgeInsetsGeometry? padding;
+
+  /// Color of every connector line.
+  ///
+  /// When omitted completed steps use [completedColor] and other steps use
+  /// [pendingColor]. Overrides [StepsThemeData.connectorColor].
+  final Color? connectorColor;
+
+  /// Builds a custom node for a timeline entry.
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+  )? nodeBuilder;
+
+  /// Builds a custom connector below a timeline entry.
+  ///
+  /// Only called for entries that are not the last one. [isLast] is included
+  /// for convenience and is always `false`.
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+    bool isLast,
+  )? connectorBuilder;
+
+  /// Builds a completely custom timeline entry, replacing the node, connector
+  /// and content area for that step.
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+  )? itemBuilder;
+
+  /// Builds the content area below a timeline entry.
+  ///
+  /// Replaces the default [StepItem.content].
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+  )? contentBuilder;
+
+  /// Builds a custom timestamp for a timeline entry.
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+  )? timestampBuilder;
+
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      key: const Key('timeline-steps-list'),
-      shrinkWrap: shrinkWrap,
-      physics: physics,
-      itemCount: steps.length,
-      itemBuilder: (context, index) => _TimelineStep(
-        step: steps[index],
-        index: index,
-        isLast: index == steps.length - 1,
-        onTap: onStepTapped == null ? null : () => onStepTapped!(index),
-        activeColor: activeColor,
-        completedColor: completedColor,
-        errorColor: errorColor,
-        pendingColor: pendingColor,
-        lineWidth: lineWidth,
-        nodeSize: nodeSize,
+    final resolvedTheme =
+        const StepsThemeData().merge(StepsTheme.maybeOf(context)).merge(theme);
+    final resolvedPadding = padding ?? resolvedTheme.padding ?? EdgeInsets.zero;
+    final resolvedNodeSize =
+        nodeSize == 24.0 ? resolvedTheme.nodeSize ?? nodeSize : nodeSize;
+    final resolvedLineWidth =
+        lineWidth == 2.0 ? resolvedTheme.lineWidth ?? lineWidth : lineWidth;
+
+    return Padding(
+      padding: resolvedPadding,
+      child: ListView.builder(
+        key: const Key('timeline-steps-list'),
+        shrinkWrap: shrinkWrap,
+        physics: physics,
+        itemCount: steps.length,
+        itemBuilder: (context, index) {
+          final step = steps[index];
+          if (itemBuilder != null) {
+            return itemBuilder!(context, step, index);
+          }
+          return _TimelineStep(
+            step: step,
+            index: index,
+            isLast: index == steps.length - 1,
+            onTap: onStepTapped == null ? null : () => onStepTapped!(index),
+            theme: resolvedTheme,
+            activeColor: activeColor,
+            completedColor: completedColor,
+            errorColor: errorColor,
+            pendingColor: pendingColor,
+            connectorColor: connectorColor,
+            lineWidth: resolvedLineWidth,
+            nodeSize: resolvedNodeSize,
+            nodeBuilder: nodeBuilder,
+            connectorBuilder: connectorBuilder,
+            contentBuilder: contentBuilder,
+            timestampBuilder: timestampBuilder,
+          );
+        },
       ),
     );
   }
@@ -106,39 +197,74 @@ class _TimelineStep extends StatelessWidget {
     required this.index,
     required this.isLast,
     required this.onTap,
+    required this.theme,
     required this.activeColor,
     required this.completedColor,
     required this.errorColor,
     required this.pendingColor,
+    required this.connectorColor,
     required this.lineWidth,
     required this.nodeSize,
+    required this.nodeBuilder,
+    required this.connectorBuilder,
+    required this.contentBuilder,
+    required this.timestampBuilder,
   });
 
   final StepItem step;
   final int index;
   final bool isLast;
   final VoidCallback? onTap;
+  final StepsThemeData theme;
   final Color? activeColor;
   final Color? completedColor;
   final Color? errorColor;
   final Color? pendingColor;
+  final Color? connectorColor;
   final double lineWidth;
   final double nodeSize;
+  final Widget Function(BuildContext context, StepItem step, int index)?
+      nodeBuilder;
+  final Widget Function(
+    BuildContext context,
+    StepItem step,
+    int index,
+    bool isLast,
+  )? connectorBuilder;
+  final Widget Function(BuildContext context, StepItem step, int index)?
+      contentBuilder;
+  final Widget Function(BuildContext context, StepItem step, int index)?
+      timestampBuilder;
 
   Color _active(BuildContext context) =>
-      activeColor ?? Theme.of(context).colorScheme.primary;
+      activeColor ?? theme.activeColor ?? Theme.of(context).colorScheme.primary;
 
-  Color _completed(BuildContext context) => completedColor ?? Colors.green;
+  Color _completed(BuildContext context) =>
+      completedColor ?? theme.completedColor ?? Colors.green;
 
   Color _error(BuildContext context) =>
-      errorColor ?? Theme.of(context).colorScheme.error;
+      errorColor ?? theme.errorColor ?? Theme.of(context).colorScheme.error;
 
   Color _pending(BuildContext context) =>
-      pendingColor ?? Theme.of(context).colorScheme.outlineVariant;
+      pendingColor ??
+      theme.pendingColor ??
+      Theme.of(context).colorScheme.outlineVariant;
+
+  Color _connector(BuildContext context) {
+    if (connectorColor != null) {
+      return connectorColor!;
+    }
+    if (theme.connectorColor != null) {
+      return theme.connectorColor!;
+    }
+    return step.status == StepStatus.completed
+        ? _completed(context)
+        : _pending(context);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final materialTheme = Theme.of(context);
 
     return IntrinsicHeight(
       child: Row(
@@ -152,13 +278,21 @@ class _TimelineStep extends StatelessWidget {
                 if (!isLast)
                   Expanded(
                     child: Center(
-                      child: Container(
-                        key: Key('timeline-steps-line-$index'),
-                        width: lineWidth,
-                        color: step.status == StepStatus.completed
-                            ? _completed(context)
-                            : _pending(context),
-                      ),
+                      child: connectorBuilder != null
+                          ? KeyedSubtree(
+                              key: Key('timeline-steps-line-$index'),
+                              child: connectorBuilder!(
+                                context,
+                                step,
+                                index,
+                                isLast,
+                              ),
+                            )
+                          : Container(
+                              key: Key('timeline-steps-line-$index'),
+                              width: lineWidth,
+                              color: _connector(context),
+                            ),
                     ),
                   ),
               ],
@@ -184,25 +318,30 @@ class _TimelineStep extends StatelessWidget {
                           child: Text(
                             step.title,
                             key: Key('timeline-steps-title-$index'),
-                            style: theme.textTheme.titleSmall?.copyWith(
+                            style: (theme.titleStyle ??
+                                    materialTheme.textTheme.titleSmall)
+                                ?.copyWith(
                               color: step.status == StepStatus.disabled
-                                  ? theme.colorScheme.onSurface.withValues(
-                                      alpha: 0.38,
-                                    )
-                                  : theme.colorScheme.onSurface,
+                                  ? materialTheme.colorScheme.onSurface
+                                      .withValues(alpha: 0.38)
+                                  : materialTheme.colorScheme.onSurface,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         if (step.timestamp != null) ...[
                           const SizedBox(width: 8),
-                          Text(
-                            step.timestamp!,
-                            key: Key('timeline-steps-timestamp-$index'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+                          timestampBuilder?.call(context, step, index) ??
+                              Text(
+                                step.timestamp!,
+                                key: Key('timeline-steps-timestamp-$index'),
+                                style: (theme.timestampStyle ??
+                                        materialTheme.textTheme.labelSmall)
+                                    ?.copyWith(
+                                  color: materialTheme
+                                      .colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                         ],
                       ],
                     ),
@@ -211,16 +350,19 @@ class _TimelineStep extends StatelessWidget {
                       Text(
                         step.subtitle!,
                         key: Key('timeline-steps-subtitle-$index'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        style: (theme.subtitleStyle ??
+                                materialTheme.textTheme.bodySmall)
+                            ?.copyWith(
+                          color: materialTheme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
-                    if (step.content != null) ...[
+                    if (contentBuilder != null || step.content != null) ...[
                       const SizedBox(height: 8),
                       KeyedSubtree(
                         key: Key('timeline-steps-content-$index'),
-                        child: step.content!,
+                        child: contentBuilder?.call(context, step, index) ??
+                            step.content!,
                       ),
                     ],
                   ],
@@ -234,6 +376,14 @@ class _TimelineStep extends StatelessWidget {
   }
 
   Widget _buildNode(BuildContext context) {
+    if (nodeBuilder != null) {
+      return KeyedSubtree(
+        key: Key('timeline-steps-node-$index'),
+        child: nodeBuilder!(context, step, index),
+      );
+    }
+
+    final materialTheme = Theme.of(context);
     final Color background;
     final Color border;
     final Color foreground;
@@ -244,23 +394,21 @@ class _TimelineStep extends StatelessWidget {
         border = _completed(context);
         foreground = Colors.white;
       case StepStatus.active:
-        background = Theme.of(context).colorScheme.surface;
+        background = materialTheme.colorScheme.surface;
         border = _active(context);
         foreground = _active(context);
       case StepStatus.error:
         background = _error(context);
         border = _error(context);
-        foreground = Theme.of(context).colorScheme.onError;
+        foreground = materialTheme.colorScheme.onError;
       case StepStatus.disabled:
-        background = Theme.of(context).colorScheme.onSurface.withValues(
-              alpha: 0.08,
-            );
+        background = theme.disabledColor?.withValues(alpha: 0.12) ??
+            materialTheme.colorScheme.onSurface.withValues(alpha: 0.08);
         border = Colors.transparent;
-        foreground = Theme.of(context).colorScheme.onSurface.withValues(
-              alpha: 0.38,
-            );
+        foreground = theme.disabledColor ??
+            materialTheme.colorScheme.onSurface.withValues(alpha: 0.38);
       case StepStatus.pending:
-        background = Theme.of(context).colorScheme.surface;
+        background = materialTheme.colorScheme.surface;
         border = _pending(context);
         foreground = _pending(context);
     }
